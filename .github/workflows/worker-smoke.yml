@@ -1,7 +1,7 @@
 # End-to-end smoke test of the deployed Worker (WORKER_URL): page, API, cron
-# auth, and a real card scan (Gemini) of a public card image. The scanned card
-# is saved through the normal scan flow and then deleted through the normal
-# delete endpoint, so the collection is left as it was. Skips without
+# auth, and a real card scan (Gemini) of a public card image. Only while the
+# collection is empty is the scanned card also saved (then deleted through the
+# normal delete endpoint); with real data it stops after recognition. Skips without
 # WORKER_URL. Needs no secrets.
 name: Worker smoke test
 
@@ -57,13 +57,17 @@ jobs:
           jq -e '.cards[0].card_name | test("Charizard"; "i")' analyzed.json > /dev/null
           echo "identified: $(jq -r '.cards[0] | "\(.card_name) — \(.card_set) \(.card_number)"' analyzed.json)"
 
+          if [ "$before" != 0 ]; then
+            echo "Collection has $before cards: recognition checked, save step skipped so real data is never touched."
+            exit 0
+          fi
           jq -c '.cards[0]' analyzed.json > card.json
           curl -sf -F "card=<card.json" -F photo=@photo.jpg -F thumb=@thumb.jpg -F scanId=smoke "$URL/api/portfolio/scan/save" > saved.json
           jq -c '.result | {status, id, card_name, card_set, card_number, unit_price, is_new_copy, price_source}' saved.json
           id=$(jq -r '.result.id // empty' saved.json)
           status=$(jq -r '.result.status' saved.json)
           new_copy=$(jq -r '.result.is_new_copy' saved.json)
-          if [ -n "$id" ] && [ "$new_copy" != "true" ] && [ "$before" = 0 ]; then
+          if [ -n "$id" ] && [ "$new_copy" != "true" ]; then
             [ "$(curl -s -o /dev/null -w '%{http_code}' "$URL/api/portfolio/$id/photo.jpg")" = 200 ] && echo "stored photo served"
             curl -sf -X DELETE "$URL/api/portfolio/$id" | jq -c .
           fi

@@ -56,6 +56,7 @@ export function makeOutbound({ geminiCards = () => [], delayMs = 0, counter = { 
         if (delayMs) await new Promise(r => setTimeout(r, delayMs));
         const url = new URL(req.url);
         if (url.hostname === 'generativelanguage.googleapis.com') {
+            if (url.pathname.includes('busy-model')) return json({ error: { code: 503, message: 'high demand' } }, 503);
             const body = await req.json().catch(() => ({}));
             const prompt = JSON.stringify(body).slice(0, 200);
             if (/ready/.test(prompt)) return json({ candidates: [{ content: { parts: [{ text: 'ready' }] } }] });

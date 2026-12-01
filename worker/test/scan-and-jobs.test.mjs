@@ -15,7 +15,9 @@ const counter = { count: 0 };
 before(async () => {
     w = await startWorker({
         outbound: makeOutbound({ geminiCards: () => geminiCards, counter }),
-        bindings: { GEMINI_API_KEY: 'test-key-not-real', CRON_SECRET: 'test-cron-secret' },
+        bindings: { GEMINI_API_KEY: 'test-key-not-real', CRON_SECRET: 'test-cron-secret',
+            // The first model always answers 503, so every scan below also proves the fallback.
+            GEMINI_MODEL: 'busy-model, gemini-3.5-flash' },
     });
 });
 after(async () => { await w?.dispose(); });

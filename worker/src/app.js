@@ -1040,14 +1040,33 @@ async function fetchCardImageFromPokemonTCG(cardName, cardSet, cardNumber) {
 //  VISION AI (Gemini)
 // ═══════════════════════════════════════════════════════════════
 
-// gemini-2.5-flash is closed to new API projects; the model is a plain var so
-// it can be changed in wrangler.jsonc without a code change.
-const GEMINI_MODEL = process.env.GEMINI_MODEL || 'gemini-3.8-flash';
+// GEMINI_MODEL is a comma-separated list (a plain var in wrangler.jsonc).
+// gemini-2.5-flash is closed to new API projects, and individual free-tier
+// models are sometimes "high demand" (503), so a busy, rate-limited or
+// retired model hands the call to the next one in the list.
+const GEMINI_MODELS = (process.env.GEMINI_MODEL || 'gemini-3.5-flash,gemini-3.8-flash,gemini-flash-latest')
+    .split(',').map(m => m.trim()).filter(Boolean);
+const GEMINI_FALLBACK_STATUS = /\[(404|429|500|503)\b/;
 let geminiModel = null;
 if (GEMINI_KEY && GEMINI_KEY !== 'your_gemini_api_key_here') {
     const genAI = new GoogleGenerativeAI(GEMINI_KEY);
-    geminiModel = genAI.getGenerativeModel({ model: GEMINI_MODEL });
-    console.log(`🤖 Vision AI: ✅ Enabled (${GEMINI_MODEL})`);
+    const models = GEMINI_MODELS.map(model => genAI.getGenerativeModel({ model }));
+    geminiModel = {
+        async generateContent(...args) {
+            let lastErr;
+            for (let i = 0; i < models.length; i++) {
+                try {
+                    return await models[i].generateContent(...args);
+                } catch (err) {
+                    lastErr = err;
+                    if (!GEMINI_FALLBACK_STATUS.test(String(err?.message)) || i === models.length - 1) throw err;
+                    console.warn(`[Gemini] ${GEMINI_MODELS[i]} unavailable, trying ${GEMINI_MODELS[i + 1]}`);
+                }
+            }
+            throw lastErr;
+        },
+    };
+    console.log(`🤖 Vision AI: ✅ Enabled (${GEMINI_MODELS.join(' → ')})`);
 } else {
     console.log('🤖 Vision AI: ❌ Disabled — set the GEMINI_API_KEY secret');
 }

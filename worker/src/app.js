@@ -1040,11 +1040,14 @@ async function fetchCardImageFromPokemonTCG(cardName, cardSet, cardNumber) {
 //  VISION AI (Gemini)
 // ═══════════════════════════════════════════════════════════════
 
+// gemini-2.5-flash is closed to new API projects; the model is a plain var so
+// it can be changed in wrangler.jsonc without a code change.
+const GEMINI_MODEL = process.env.GEMINI_MODEL || 'gemini-3.8-flash';
 let geminiModel = null;
 if (GEMINI_KEY && GEMINI_KEY !== 'your_gemini_api_key_here') {
     const genAI = new GoogleGenerativeAI(GEMINI_KEY);
-    geminiModel = genAI.getGenerativeModel({ model: 'gemini-2.5-flash' });
-    console.log('🤖 Vision AI: ✅ Enabled (Gemini 2.5 Flash)');
+    geminiModel = genAI.getGenerativeModel({ model: GEMINI_MODEL });
+    console.log(`🤖 Vision AI: ✅ Enabled (${GEMINI_MODEL})`);
 } else {
     console.log('🤖 Vision AI: ❌ Disabled — set the GEMINI_API_KEY secret');
 }

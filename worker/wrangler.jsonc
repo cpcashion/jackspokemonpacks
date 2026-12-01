@@ -35,7 +35,10 @@
 
   "vars": {
     "D1_DATABASE_NAME": "jackspokemon",
-    "PRICE_REFRESH_DAYS": "1"
+    "PRICE_REFRESH_DAYS": "1",
+    // Vision model for card recognition (free tier). gemini-2.5-flash is no
+    // longer offered to new API projects.
+    "GEMINI_MODEL": "gemini-3.8-flash"
   },
 
   // Secrets — set with `wrangler secret put NAME`, never committed:

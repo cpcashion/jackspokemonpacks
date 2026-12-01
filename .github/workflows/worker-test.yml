@@ -1,0 +1,30 @@
+# Runs the Cloudflare Worker's test suite (Miniflare + local D1, all external
+# APIs mocked). Needs no secrets.
+name: Worker tests
+
+on:
+  pull_request:
+    paths: ['worker/**', '.github/workflows/worker-*.yml']
+  push:
+    branches: [main, cloudflare-workers-rebuild]
+    paths: ['worker/**', '.github/workflows/worker-*.yml']
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: worker
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: worker/package-lock.json
+      - run: npm ci
+      - run: npm run check
+      - run: npm test

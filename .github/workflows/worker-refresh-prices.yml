@@ -1,0 +1,64 @@
+# Daily price refresh for the Cloudflare Worker. Replaces the old in-process
+# scheduler (and any keep-alive pinging): it calls the protected endpoint
+# /api/cron/refresh-prices, which refreshes a few cards per call within the
+# free plan's limits, until the Worker reports the pass is done.
+#
+# Skips cleanly until both exist:
+#   secret   CRON_SECRET  (same value as the Worker's CRON_SECRET secret)
+#   variable WORKER_URL   e.g. https://jackspokemon.<subdomain>.workers.dev
+#                         or https://jackspokemon.com after the DNS move
+name: Worker daily price refresh
+
+on:
+  schedule:
+    - cron: '17 9 * * *'   # 09:17 UTC = 3:17 AM Central (standard time)
+  workflow_dispatch:
+    inputs:
+      force:
+        description: 'Re-price every card even if checked recently'
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+concurrency:
+  group: worker-refresh-prices
+  cancel-in-progress: false
+
+jobs:
+  refresh:
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    env:
+      CRON_SECRET: ${{ secrets.CRON_SECRET }}
+      WORKER_URL: ${{ vars.WORKER_URL || secrets.WORKER_URL }}
+      FORCE: ${{ inputs.force && '1' || '0' }}
+    steps:
+      - name: Refresh in small steps until done
+        run: |
+          set -uo pipefail
+          if [ -z "$CRON_SECRET" ] || [ -z "$WORKER_URL" ]; then
+            echo "::notice title=Refresh skipped::Set the CRON_SECRET secret and the WORKER_URL variable to enable the daily refresh."
+            exit 0
+          fi
+          url="${WORKER_URL%/}/api/cron/refresh-prices?force=$FORCE"
+          failures=0
+          for i in $(seq 1 1500); do
+            body="$(curl -sS --max-time 60 -X POST -H "Authorization: Bearer $CRON_SECRET" -w '\n%{http_code}' "$url")" || body=$'\n000'
+            code="${body##*$'\n'}"; json="${body%$'\n'*}"
+            if [ "$code" != "200" ]; then
+              failures=$((failures + 1))
+              echo "Step $i: HTTP $code"
+              [ "$code" = "401" ] || [ "$code" = "503" ] && { echo "::error::Worker rejected the cron secret (HTTP $code)."; exit 1; }
+              [ $failures -ge 5 ] && { echo "::error::Giving up after 5 failed calls."; exit 1; }
+              sleep 10; continue
+            fi
+            failures=0
+            done_flag="$(jq -r '.done // false' <<<"$json")"
+            echo "Step $i: $(jq -c '{done, reason, progress: (.progress // {} | {done, total, updated, unavailable})}' <<<"$json")"
+            [ "$done_flag" = "true" ] && { echo "Refresh pass complete."; exit 0; }
+            wait_ms="$(jq -r '.retryAfterMs // 1000' <<<"$json")"
+            sleep "$(awk "BEGIN{print $wait_ms/1000}")"
+          done
+          echo "::warning::Stopped after 1500 steps; the next run resumes where this one left off."

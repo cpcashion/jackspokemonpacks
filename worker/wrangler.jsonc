@@ -1,0 +1,50 @@
+{
+  // Jack's Pokémon Collection on Cloudflare Workers (free plan).
+  // See README.md for setup, deploy and the data migration.
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "jackspokemon",
+  "main": "src/index.js",
+  "compatibility_date": "2025-09-01",
+  // nodejs_compat: Buffer, AsyncLocalStorage, and process.env populated from
+  // vars/secrets (compat date ≥ 2025-04-01), which the ported code reads.
+  "compatibility_flags": ["nodejs_compat"],
+  "workers_dev": true,
+  "preview_urls": false,
+
+  // Regenerates src/build-info.js (the asset hash the app stamps on URLs).
+  "build": { "command": "node scripts/build-info.mjs" },
+
+  "assets": {
+    "directory": "./public",
+    "binding": "ASSETS",
+    // The Worker runs first only where it must: the API, and the two files
+    // that get the build id stamped in. Everything else is a static file.
+    "run_worker_first": ["/api/*", "/", "/index.html", "/sw.js"]
+  },
+
+  "d1_databases": [
+    {
+      "binding": "DB",
+      "database_name": "jackspokemon",
+      // Filled in by `wrangler d1 create jackspokemon` (see README). The
+      // deploy workflow creates the database and patches this on first run.
+      "database_id": "00000000-0000-0000-0000-000000000000",
+      "migrations_dir": "migrations"
+    }
+  ],
+
+  "vars": {
+    "D1_DATABASE_NAME": "jackspokemon",
+    "PRICE_REFRESH_DAYS": "1"
+  },
+
+  // Secrets — set with `wrangler secret put NAME`, never committed:
+  //   GEMINI_API_KEY      card recognition (required to scan)
+  //   POKEMON_TCG_KEY     Pokémon TCG API (optional, avoids rate limits)
+  //   SCRYDEX_API_KEY, SCRYDEX_TEAM_ID   Scrydex prices (optional)
+  //   JUSTTCG_API_KEY     JustTCG prices (optional)
+  //   EBAY_APP_ID, EBAY_CERT_ID          eBay live market (optional)
+  //   CRON_SECRET         protects /api/cron/refresh-prices (required for the daily refresh)
+
+  "observability": { "enabled": true }
+}

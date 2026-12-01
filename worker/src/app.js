@@ -2833,7 +2833,10 @@ async function refreshPricesStep({ force = false } = {}) {
 // script.js, worker-tools.js, styles.css), computed at build time by
 // scripts/build-info.mjs — a Worker cannot read its own asset files at
 // startup the way server.js hashed them with readFileSync.
-const BOOTED_AT = new Date().toISOString();
+// Workers freeze the clock while the module loads (it reads as 1970), so the
+// boot time is taken on the first request instead.
+let BOOTED_AT = '';
+const bootedAt = () => (BOOTED_AT ||= new Date().toISOString());
 
 async function readAsset(path) {
     const assets = currentContext()?.env?.ASSETS;
@@ -2879,7 +2882,7 @@ const app = createApp();
 
 app.get('/api/version', (req, res) => {
     res.setHeader('Cache-Control', 'no-store');
-    res.json({ build: BUILD_ID, commit: BUILD_COMMIT || null, bootedAt: BOOTED_AT });
+    res.json({ build: BUILD_ID, commit: BUILD_COMMIT || null, bootedAt: bootedAt() });
 });
 
 // Static files are served by Workers static assets (wrangler.jsonc → assets),

@@ -68,6 +68,7 @@ test('version and auth', async () => {
     const v = await json('/api/version');
     assert.match(v.body.build, /^[0-9a-f]{8}$/);
     assert.equal(v.res.headers.get('cache-control'), 'no-store');
+    assert.ok(Date.parse(v.body.bootedAt) > Date.parse('2020-01-01'), `bootedAt ${v.body.bootedAt}`);
     assert.deepEqual((await json('/api/auth/me')).body, { username: 'jack' });
 });
 

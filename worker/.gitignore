@@ -1,0 +1,7 @@
+node_modules
+.wrangler
+.dev.vars
+.dev.vars.*
+src/build-info.js
+migration-out/
+*.sqlite

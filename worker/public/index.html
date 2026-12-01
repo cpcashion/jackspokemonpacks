@@ -1,0 +1,622 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, maximum-scale=1" />
+  <title>Jack's Pokémon Collection</title>
+  <meta name="description" content="Scan a Pokémon card with your phone camera and track what your collection is actually worth." />
+
+  <!-- Installs to the home screen and runs without browser chrome. -->
+  <link rel="manifest" href="/manifest.webmanifest" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="Jack's Cards" />
+  <meta name="theme-color" content="#fbfbfb" media="(prefers-color-scheme: light)" />
+  <meta name="theme-color" content="#08090a" media="(prefers-color-scheme: dark)" />
+  <link rel="apple-touch-icon" href="/icons/icon-180.png" />
+  <link rel="icon" href="/icons/icon.svg" type="image/svg+xml" />
+
+  <link rel="stylesheet" href="styles.css" />
+
+  <!-- Theme is applied before first paint so the page never flashes the wrong one. -->
+  <script>
+    (function () {
+      try {
+        var t = localStorage.getItem('theme');
+        if (t === 'light' || t === 'dark') document.documentElement.setAttribute('data-theme', t);
+      } catch (e) {}
+    })();
+  </script>
+</head>
+<body>
+
+<div class="app">
+
+  <!-- ── DESKTOP RAIL ──────────────────────────────────────── -->
+  <aside class="rail">
+    <div class="brand">
+      <div class="brand-mark">
+        <svg viewBox="0 0 24 24" width="15" height="15" fill="currentColor" aria-hidden="true"><path d="M13.5 2 4 13.6h6.1L9.3 22 20 9.9h-6.6z"/></svg>
+      </div>
+      <div class="brand-text">
+        <span class="brand-name">Jack's Cards</span>
+        <span class="brand-sub">Pokémon collection</span>
+      </div>
+    </div>
+
+    <nav class="rail-nav glass">
+      <button class="nav-item active" data-view="collection">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></svg>
+        Collection
+        <span class="nav-count" id="navCollectionCount">0</span>
+      </button>
+      <button class="nav-item" data-view="sets">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="14" height="16" rx="2"/><path d="M7 4v16M21 7v11a2 2 0 0 1-2 2"/></svg>
+        Sets
+        <span class="nav-count" id="navSetsCount">0</span>
+      </button>
+      <button class="nav-item" data-view="review">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M12 7.5V12l3 1.8"/></svg>
+        Unpriced
+        <span class="nav-count alert" id="navReviewCount" hidden>0</span>
+      </button>
+      <button class="nav-item" data-view="settings">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06A1.65 1.65 0 0 0 9 4.6a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
+        Settings
+      </button>
+    </nav>
+
+    <div class="rail-spacer"></div>
+
+    <div class="rail-total glass">
+      <div class="rail-total-label">Collection value</div>
+      <div class="rail-total-value" id="railTotal">$0.00</div>
+      <div class="rail-total-change flat" id="railChange">—</div>
+    </div>
+
+    <button class="btn btn-primary btn-block" id="railScanBtn">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"/><circle cx="12" cy="13" r="4"/></svg>
+      Scan a card
+    </button>
+  </aside>
+
+  <!-- ── MAIN ──────────────────────────────────────────────── -->
+  <main class="main">
+
+    <header class="topbar glass">
+      <h1 id="viewTitle">Collection</h1>
+      <label class="search">
+        <span class="sr-only">Search your collection</span>
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="m21 21-4.3-4.3"/></svg>
+        <input type="search" id="searchInput" placeholder="Search cards, sets…" autocomplete="off" />
+      </label>
+      <button class="btn btn-glass btn-icon" id="themeBtn" title="Switch theme" aria-label="Switch theme">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z"/></svg>
+      </button>
+    </header>
+
+    <!-- ── COLLECTION ── -->
+    <section class="view active" id="view-collection">
+
+      <!-- One figure that matters, with the collection's own history behind it. -->
+      <section class="hero glass" id="hero">
+        <div class="hero-head">
+          <div>
+            <div class="hero-label" id="heroLabel">Collection value</div>
+            <div class="hero-value" id="heroValue">$0.00</div>
+            <div class="hero-basis" id="heroBasis"></div>
+            <div class="hero-change" id="heroChange"></div>
+          </div>
+          <div class="hero-ranges" id="heroRanges">
+            <button data-range="7" >7D</button>
+            <button data-range="30" class="active">30D</button>
+            <button data-range="90">90D</button>
+            <button data-range="0">All</button>
+          </div>
+        </div>
+        <div class="hero-chart" id="heroChart"></div>
+        <div class="hero-facts" id="heroFacts"></div>
+      </section>
+
+      <div class="banner glass" id="unverifiedBanner" hidden>
+        <span class="banner-icon"><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg></span>
+        <div class="banner-body">
+          <div class="banner-title" id="unverifiedBannerTitle">Some prices are not verified</div>
+          <div class="banner-text" id="unverifiedBannerText"></div>
+        </div>
+        <button class="btn btn-glass btn-sm" id="unverifiedBannerBtn">Re-price them</button>
+      </div>
+
+      <div class="banner glass" id="dupeBanner" hidden>
+        <span class="banner-icon"><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="7" width="13" height="14" rx="2"/><path d="M8 7V5a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v11a2 2 0 0 1-2 2h-3"/></svg></span>
+        <div class="banner-body">
+          <div class="banner-title" id="dupeBannerTitle">Duplicate cards found</div>
+          <div class="banner-text" id="dupeBannerText"></div>
+        </div>
+        <button class="btn btn-glass btn-sm" id="dupeBannerBtn">Review</button>
+      </div>
+
+      <div class="toolbar">
+        <div class="segmented" role="group" aria-label="Layout">
+          <button data-layout="grid" class="active" title="Grid">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></svg>
+            Grid
+          </button>
+          <button data-layout="list" title="List">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01"/></svg>
+            List
+          </button>
+        </div>
+
+        <div class="segmented" role="group" aria-label="Sort">
+          <button data-sort="value" class="active">Value</button>
+          <button data-sort="name">Name</button>
+          <button data-sort="qty">Copies</button>
+          <button data-sort="change">Change</button>
+        </div>
+
+        <div class="toolbar-spacer"></div>
+        <span class="sync-note" id="syncNote"></span>
+        <button class="btn btn-glass btn-sm" id="refreshBtn">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a9 9 0 1 1-3-6.7L21 8"/><path d="M21 3v5h-5"/></svg>
+          Refresh prices
+        </button>
+      </div>
+
+      <div id="collectionBody"></div>
+    </section>
+
+    <!-- ── SETS ── -->
+    <!-- Two ways of cutting the same collection. Sets is how the cards were
+         sold; types is how they play — and how a collector actually thinks
+         about what they have a lot of. -->
+    <section class="view" id="view-sets">
+      <div class="segmented group-switch" role="group" aria-label="Group by">
+        <button data-group="sets" class="active">Sets</button>
+        <button data-group="types">Types</button>
+      </div>
+      <div id="setsBody"></div>
+    </section>
+
+    <!-- ── REVIEW ── -->
+    <section class="view" id="view-review">
+      <!-- The original bulk uploads: photographs of whole binder pages. These
+           are not cards and are kept out of the collection entirely; this is
+           where the cards inside them get read out. -->
+      <div class="panel glass" id="sourcePhotoPanel" hidden>
+        <div class="section-title" style="margin-bottom: 6px;">Photos waiting to be read</div>
+        <div class="setting-desc" id="sourcePhotoText" style="margin-bottom: 12px;"></div>
+        <div id="sourcePhotoStrip" class="source-strip"></div>
+        <button class="btn btn-primary btn-sm" id="extractSourceBtn" style="margin-top: 12px;">Read every card in them</button>
+      </div>
+      <div class="banner glass">
+        <span class="banner-icon"><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="7"/><path d="m21 21-4.3-4.3"/></svg></span>
+        <div class="banner-body">
+          <div class="banner-title">No marketplace price yet</div>
+          <div class="banner-text">Every card the app can read gets a value — where the exact printing could not be confirmed it is priced as an estimate and labelled as one, and it stays in your collection and its totals. The cards here are the ones no marketplace quotes at all, usually a set too new or too regional to have listings. The app retries them on every price refresh, so this list empties itself. Nothing here needs you.</div>
+        </div>
+        <button class="btn btn-glass btn-sm" id="recheckReviewBtn">Try again now</button>
+      </div>
+      <div id="reviewBody"></div>
+    </section>
+
+    <!-- ── SETTINGS ── -->
+    <section class="view" id="view-settings">
+      <div class="glass" style="border-radius: var(--r-md); overflow: hidden;">
+        <div class="setting">
+          <div class="setting-body">
+            <div class="setting-title">Appearance</div>
+            <div class="setting-desc">Follows your device by default.</div>
+          </div>
+          <div class="segmented">
+            <button data-theme-set="auto">Auto</button>
+            <button data-theme-set="light">Light</button>
+            <button data-theme-set="dark">Dark</button>
+          </div>
+        </div>
+        <div class="setting">
+          <div class="setting-body">
+            <div class="setting-title">Merge duplicate cards</div>
+            <div class="setting-desc">Fold separate rows of the same printing into one card with a copy count. Shows you what will change before anything happens.</div>
+          </div>
+          <button class="btn btn-glass btn-sm" id="openMergeBtn">Review</button>
+        </div>
+        <div class="setting">
+          <div class="setting-body">
+            <div class="setting-title">Refresh all prices</div>
+            <div class="setting-desc">Re-checks every card against the market APIs. Takes a while for a large collection.</div>
+          </div>
+          <button class="btn btn-glass btn-sm" id="settingsRefreshBtn">Refresh</button>
+        </div>
+        <div class="setting">
+          <div class="setting-body">
+            <div class="setting-title">Back up the whole collection</div>
+            <div class="setting-desc">One JSON file with every card, copy and price point. It restores into any empty Postgres, so the collection is never trapped on one host — and it is the backup that means a suspended free tier can never lose anything. Photos are in the separate download below.</div>
+          </div>
+          <a class="btn btn-glass btn-sm" href="/api/portfolio/export.json" download>Back up</a>
+        </div>
+        <div class="setting">
+          <div class="setting-body">
+            <div class="setting-title">Restore from a backup</div>
+            <div class="setting-desc">Point the app at a fresh empty database, then drop the backup file here. This is the whole of moving between hosts: change one setting, restore one file. It refuses to run over a collection that already has cards unless you confirm replacing them.</div>
+          </div>
+          <label class="btn btn-glass btn-sm" for="restoreFile">Restore…</label>
+          <input type="file" id="restoreFile" accept="application/json,.json" hidden />
+        </div>
+        <div class="setting">
+          <div class="setting-body">
+            <div class="setting-title">Get proper artwork for every card</div>
+            <div class="setting-desc">Replaces blurry, sideways and cropped photos with the published scan of each card, matched on its printed number and that number's denominator. A card that cannot be matched keeps your own photo rather than being given somebody else's picture.</div>
+          </div>
+          <button class="btn btn-glass btn-sm" id="refreshArtworkBtn">Refresh artwork</button>
+        </div>
+        <div class="setting">
+          <div class="setting-body">
+            <div class="setting-title">Add cards from a list</div>
+            <div class="setting-desc">Drop in a list of cards that have already been identified — names and printed numbers. Each one is looked up, priced and filed like a scan. It only ever adds: a card you already hold is left exactly as it is.</div>
+          </div>
+          <label class="btn btn-glass btn-sm" for="addListFile">Add…</label>
+          <input type="file" id="addListFile" accept="application/json,.json" hidden />
+        </div>
+        <div class="setting">
+          <div class="setting-body">
+            <div class="setting-title">Download every photo you uploaded</div>
+            <div class="setting-desc">One ZIP of every scan photo the app holds — cards, copies and the original multi-card pages. These are the images as stored: early scans kept only a small thumbnail, so re-uploading fresh photos (which are now stored at higher resolution) is the best way to sharpen the collection.</div>
+          </div>
+          <a class="btn btn-glass btn-sm" href="/api/portfolio/photos.zip" download>Download</a>
+        </div>
+        <div class="setting">
+          <div class="setting-body">
+            <div class="setting-title">Check copy counts</div>
+            <div class="setting-desc">Every copy kept the photo that added it. This compares them and flags copies that look like one card photographed twice — the only number here no marketplace can check, and the one that multiplies the collection total.</div>
+          </div>
+          <button class="btn btn-glass btn-sm" id="photoAuditBtn">Check</button>
+        </div>
+        <div class="setting">
+          <div class="setting-body">
+            <div class="setting-title">Check price history</div>
+            <div class="setting-desc">An earlier version filled the charts with invented daily prices. This finds those points and can remove them, leaving only prices that were really observed.</div>
+          </div>
+          <button class="btn btn-glass btn-sm" id="auditHistoryBtn">Check</button>
+        </div>
+      </div>
+
+      <div class="panel glass" id="accountingPanel">
+        <div class="section-title" style="margin-bottom: 6px;">Where the value comes from</div>
+        <div class="setting-desc" style="margin-bottom: 12px;">Every card sits in exactly one row below and the rows add up to the total, so any figure can be taken apart and checked. A card with no photograph behind it was never scanned — that is the first thing to look at when an entry seems wrong.</div>
+        <div id="accountingBody" class="chart-empty" style="height:auto; padding: 8px 0;">Checking…</div>
+      </div>
+
+      <div class="panel glass" id="healthPanel">
+        <div class="section-title" style="margin-bottom: 12px;">Price tracking status</div>
+        <div id="healthBody" class="chart-empty" style="height:auto; padding: 8px 0;">Checking…</div>
+      </div>
+
+      <!-- "Scanning isn't working" has half a dozen possible causes that all
+           look the same from the app. This calls each dependency for real and
+           names the one that is failing. -->
+      <div class="panel glass">
+        <div class="section-title" style="margin-bottom: 6px;">Test the scanner and price sources</div>
+        <p style="font-size: 13px; color: var(--text-3); line-height: 1.55;">
+          Calls every service the app depends on and reports exactly which one is failing, so a
+          missing key is never mistaken for a card the camera could not read.
+        </p>
+        <button class="btn btn-glass btn-sm" id="diagnoseBtn" style="margin-top: 11px;">Run the test</button>
+        <div id="diagnoseBody" style="margin-top: 12px;"></div>
+      </div>
+
+      <div class="panel glass">
+        <div class="section-title" style="margin-bottom: 10px;">How prices are worked out</div>
+        <p style="font-size: 13.5px; color: var(--text-2); line-height: 1.6;">
+          Every card is priced from live marketplace data — never from the AI, which identifies the
+          card but never values it. Quotes are converted to USD, the US market is preferred over the
+          European one, and the price used is the median of the sources that agree. Each price shows
+          how many sources backed it.
+        </p>
+        <p style="font-size: 13.5px; color: var(--text-2); line-height: 1.6; margin-top: 10px;">
+          Market prices are Near Mint. Each copy you own is adjusted for its own condition, so three
+          played copies are not valued as three mint ones. Graded slabs are a different market: set a
+          value by hand on that copy.
+        </p>
+        <div id="fxNote" style="font-size: 12px; color: var(--text-3); margin-top: 12px;"></div>
+      </div>
+
+      <div class="panel glass">
+        <div class="section-title" style="margin-bottom: 8px;">This build</div>
+        <div id="buildInfo" style="font-family: var(--font-mono); font-size: 12px; color: var(--text-2);">Checking…</div>
+        <button class="btn btn-glass btn-sm" id="forceUpdateBtn" style="margin-top: 11px;">Check for updates</button>
+      </div>
+    </section>
+
+  </main>
+</div>
+
+<!-- ── TAB BAR ───────────────────────────────────────────────
+     An iOS-style Liquid Glass bar: one translucent capsule floating clear of
+     the content, five equal cells, and a glass pill that slides in behind
+     whichever cell is selected.
+
+     Nothing is lifted out of the bar. The scan action lives in the middle
+     cell as a tinted tab — thumb-reachable, but not a button hovering over
+     the layout. And because the pill travels inside a fixed-width grid,
+     selecting a tab changes colour only: no cell ever moves or resizes,
+     which is what made the previous bar look unevenly spaced.             -->
+<nav class="tabbar" aria-label="Sections" style="--active: 0;">
+  <span class="tab-pill" aria-hidden="true"></span>
+
+  <button class="tab active" data-view="collection" data-slot="0">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></svg>
+    <span class="tab-label">Cards</span>
+  </button>
+  <button class="tab" data-view="sets" data-slot="1">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="14" height="16" rx="2"/><path d="M7 4v16M21 7v11a2 2 0 0 1-2 2"/></svg>
+    <span class="tab-label">Sets</span>
+  </button>
+
+  <button class="tab tab-scan" id="lensBtn" aria-label="Scan a card">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 8.5V6a2 2 0 0 1 2-2h2.5M16.5 4H19a2 2 0 0 1 2 2v2.5M21 15.5V18a2 2 0 0 1-2 2h-2.5M7.5 20H5a2 2 0 0 1-2-2v-2.5"/><circle cx="12" cy="12" r="3.4"/></svg>
+    <span class="tab-label">Scan</span>
+  </button>
+
+  <button class="tab" data-view="review" data-slot="3">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M12 7.5V12l3 1.8"/></svg>
+    <span class="tab-label">Unpriced</span>
+    <span class="tab-badge" id="tabReviewBadge" hidden>0</span>
+  </button>
+  <button class="tab" data-view="settings" data-slot="4">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06A1.65 1.65 0 0 0 9 4.6a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
+    <span class="tab-label">Settings</span>
+  </button>
+</nav>
+
+<!-- ── SCANNER ─────────────────────────────────────────────── -->
+<div class="scanner" id="scanner">
+  <div class="stage" id="stage">
+    <video id="cameraVideo" autoplay playsinline muted></video>
+
+    <div class="guide" id="guide">
+      <div class="guide-frame" id="guideFrame">
+        <span class="guide-corner guide-tl"></span>
+        <span class="guide-corner guide-tr"></span>
+        <span class="guide-corner guide-bl"></span>
+        <span class="guide-corner guide-br"></span>
+      </div>
+      <div class="guide-hint" id="guideHint">Fill the frame with one card</div>
+    </div>
+
+    <div class="flash" id="flash"></div>
+
+    <!-- Live analysis. Everything the server does to a photo is reported here
+         as it happens: what the AI read, whether the printing was confirmed,
+         which marketplaces are being asked, and what each one answered. The
+         camera never just sits there claiming to be busy. -->
+    <div class="analysis" id="analysis" aria-live="polite">
+      <div class="analysis-head">
+        <div class="analysis-shot" id="analysisShot">
+          <img id="analysisImg" alt="" hidden />
+          <span class="analysis-sweep" id="analysisSweep"></span>
+        </div>
+        <div class="analysis-id">
+          <div class="analysis-name" id="analysisName">Reading the card…</div>
+          <div class="analysis-meta" id="analysisMeta">Just a moment</div>
+        </div>
+        <div class="analysis-figures">
+          <div class="analysis-price" id="analysisPrice"></div>
+          <div class="analysis-tag" id="analysisTag"></div>
+        </div>
+      </div>
+      <div class="analysis-steps" id="analysisSteps"></div>
+      <div class="analysis-foot" id="analysisFoot" hidden>
+        <button class="btn btn-quiet btn-sm" id="analysisCloseBtn">Dismiss</button>
+      </div>
+    </div>
+
+    <div class="scanner-top">
+      <button class="btn btn-icon" id="scannerCloseBtn" aria-label="Close scanner">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M18 6 6 18M6 6l12 12"/></svg>
+      </button>
+      <span class="scanner-title" id="scannerTitle">Scan a card</span>
+      <button class="btn btn-icon" id="torchBtn" aria-label="Toggle torch" hidden>
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M13 2 3 14h9l-1 8 10-12h-9z"/></svg>
+      </button>
+      <button class="btn btn-icon" id="flipBtn" aria-label="Switch camera" hidden>
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a9 9 0 1 1-3-6.7L21 8"/><path d="M21 3v5h-5"/></svg>
+      </button>
+    </div>
+
+    <!-- Shown when the live viewfinder is unavailable; the native camera and the
+         photo library still work, so scanning is never fully blocked. -->
+    <div class="scanner-msg" id="scannerMsg">
+      <div class="ico" id="scannerMsgIcon">📷</div>
+      <h3 id="scannerMsgTitle">Camera unavailable</h3>
+      <p id="scannerMsgText"></p>
+      <button class="btn btn-primary" id="scannerRetryBtn">Try again</button>
+      <button class="btn btn-glass" id="scannerNativeBtn">Use the phone camera</button>
+      <button class="btn btn-quiet" id="scannerPickBtn">Choose from photos</button>
+    </div>
+
+    <div class="tray" id="tray">
+      <div class="tray-head">
+        <h3 id="trayTitle">Scanned</h3>
+        <button class="btn btn-quiet btn-sm" id="trayCloseBtn" style="color: rgba(255,255,255,.75)">Hide</button>
+      </div>
+      <div class="tray-list" id="trayList"></div>
+    </div>
+  </div>
+
+  <div class="scanner-bar">
+    <div class="scanner-side">
+      <button class="btn btn-icon" id="pickBtn" aria-label="Choose from photos">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="2.5"/><circle cx="8.5" cy="8.5" r="1.6"/><path d="m21 15-5-5L5 21"/></svg>
+      </button>
+    </div>
+
+    <button class="shutter" id="shutterBtn" aria-label="Capture card"></button>
+
+    <div class="scanner-side">
+      <button class="btn btn-icon" id="trayBtn" aria-label="Show scanned cards">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h16M4 12h16M4 17h10"/></svg>
+        <span class="tray-count" id="trayCount" hidden>0</span>
+      </button>
+    </div>
+  </div>
+</div>
+
+<!-- Native camera app (single shot) and photo library (multi) -->
+<input type="file" id="nativeCameraInput" accept="image/*" capture="environment" hidden />
+<input type="file" id="libraryInput" accept="image/*,.heic,.heif" multiple hidden />
+<canvas id="captureCanvas" hidden></canvas>
+
+<!-- ── CARD DETAIL SHEET ───────────────────────────────────── -->
+<div class="scrim" id="scrim"></div>
+<aside class="sheet glass glass-lg" id="sheet" aria-hidden="true">
+  <div class="sheet-grip" id="sheetGrip"></div>
+  <div class="sheet-head" id="sheetHead">
+    <div style="flex:1; min-width:0;">
+      <div class="sheet-title" id="sheetTitle">Card</div>
+      <div class="sheet-sub" id="sheetSub"></div>
+    </div>
+    <button class="btn btn-quiet btn-icon" id="sheetEditBtn" aria-label="Edit card">
+      <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z"/></svg>
+    </button>
+    <button class="btn btn-quiet btn-icon" id="sheetCloseBtn" aria-label="Close">
+      <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M18 6 6 18M6 6l12 12"/></svg>
+    </button>
+  </div>
+  <div class="sheet-body" id="sheetBody"></div>
+</aside>
+
+<!-- ── EDIT MODAL ──────────────────────────────────────────── -->
+<div class="modal glass glass-lg" id="editModal" aria-hidden="true">
+  <div class="modal-head">
+    <h3>Correct this card</h3>
+    <p>The printing fields decide which price we look up, so they matter as much as the name.</p>
+  </div>
+  <div class="modal-body">
+    <div class="field">
+      <label for="editName">Card name</label>
+      <input id="editName" type="text" autocomplete="off" />
+    </div>
+    <div class="field-row">
+      <div class="field">
+        <label for="editSet">Set</label>
+        <input id="editSet" type="text" autocomplete="off" />
+      </div>
+      <div class="field">
+        <label for="editNumber">Number</label>
+        <input id="editNumber" type="text" autocomplete="off" placeholder="4/102" />
+      </div>
+    </div>
+    <div class="field-row">
+      <div class="field">
+        <label for="editHolo">Printing</label>
+        <select id="editHolo">
+          <option>Unknown</option>
+          <option>Non-Holo</option>
+          <option>Holofoil</option>
+          <option>Reverse Holo</option>
+          <option>Cosmos Holo</option>
+        </select>
+      </div>
+      <div class="field">
+        <label for="editLanguage">Language</label>
+        <input id="editLanguage" type="text" autocomplete="off" />
+      </div>
+    </div>
+    <label class="field-check">
+      <input id="editFirstEd" type="checkbox" />
+      1st Edition stamp
+    </label>
+    <p class="field-hint">Saving re-prices the card straight away. If the printing changes, its old price history is cleared because it belonged to a different card.</p>
+  </div>
+  <div class="modal-foot">
+    <button class="btn btn-quiet" data-close-modal>Cancel</button>
+    <button class="btn btn-primary" id="editSaveBtn">Save &amp; re-price</button>
+  </div>
+</div>
+
+<!-- ── COPY MODAL ──────────────────────────────────────────── -->
+<div class="modal glass glass-lg" id="copyModal" aria-hidden="true">
+  <div class="modal-head">
+    <h3 id="copyModalTitle">Copy details</h3>
+    <p>Each copy is priced on its own condition.</p>
+  </div>
+  <div class="modal-body">
+    <div class="field">
+      <label for="copyCondition">Condition</label>
+      <select id="copyCondition"></select>
+    </div>
+    <div class="field-row">
+      <div class="field">
+        <label for="copyGrade">Grade (optional)</label>
+        <input id="copyGrade" type="text" placeholder="PSA 9" autocomplete="off" />
+      </div>
+      <div class="field">
+        <label for="copyPaid">Paid (optional)</label>
+        <input id="copyPaid" type="number" step="0.01" min="0" placeholder="0.00" />
+      </div>
+    </div>
+    <div class="field">
+      <label for="copyManual">Set value by hand (optional)</label>
+      <input id="copyManual" type="number" step="0.01" min="0" placeholder="Leave empty to use the market price" />
+      <span class="field-hint">Use this for graded slabs. We track raw market prices, not graded ones, so a hand-set value is the honest answer there.</span>
+    </div>
+    <div class="field">
+      <label for="copyNotes">Notes (optional)</label>
+      <input id="copyNotes" type="text" autocomplete="off" />
+    </div>
+  </div>
+  <div class="modal-foot">
+    <button class="btn btn-quiet" data-close-modal>Cancel</button>
+    <button class="btn btn-primary" id="copySaveBtn">Save</button>
+  </div>
+</div>
+
+<!-- ── HISTORY AUDIT MODAL ─────────────────────────────────── -->
+<div class="modal glass glass-lg" id="auditModal" aria-hidden="true">
+  <div class="modal-head">
+    <h3>Invented price history</h3>
+    <p id="auditIntro">Checking…</p>
+  </div>
+  <div class="modal-body" id="auditBody"></div>
+  <div class="modal-foot">
+    <button class="btn btn-quiet" data-close-modal>Close</button>
+    <button class="btn btn-primary" id="auditPurgeBtn" disabled>Delete invented points</button>
+  </div>
+</div>
+
+<!-- ── COPY COUNT MODAL ────────────────────────────────────────
+     Shows the photos side by side. A claim about how many cards someone owns
+     should be checkable by looking, not taken on trust. -->
+<div class="modal glass glass-lg" id="photoAuditModal" aria-hidden="true">
+  <div class="modal-head">
+    <h3>Copies that look like the same card</h3>
+    <p id="photoAuditIntro">Comparing every copy against the photo that added it…</p>
+  </div>
+  <div class="modal-body" id="photoAuditBody"></div>
+  <div class="modal-foot">
+    <button class="btn btn-quiet" data-close-modal>Close</button>
+    <button class="btn btn-primary" id="photoAuditApplyBtn" disabled>Remove selected</button>
+  </div>
+</div>
+
+<!-- ── MERGE MODAL ─────────────────────────────────────────── -->
+<div class="modal glass glass-lg" id="mergeModal" aria-hidden="true">
+  <div class="modal-head">
+    <h3>Merge duplicate cards</h3>
+    <p id="mergeIntro">Checking your collection…</p>
+  </div>
+  <div class="modal-body" id="mergeBody"></div>
+  <div class="modal-foot">
+    <button class="btn btn-quiet" data-close-modal>Cancel</button>
+    <button class="btn btn-primary" id="mergeConfirmBtn" disabled>Merge selected</button>
+  </div>
+</div>
+
+<div class="toasts" id="toasts"></div>
+
+<script src="worker-tools.js"></script>
+<script src="script.js"></script>
+</body>
+</html>

@@ -1,0 +1,100 @@
+# Deploys the Cloudflare Worker (free plan) to workers.dev.
+#
+# Skips cleanly — green, with a notice — until both repository secrets exist:
+#   CLOUDFLARE_API_TOKEN   token with Workers Scripts:Edit, D1:Edit,
+#                          Account Settings:Read
+#   CLOUDFLARE_ACCOUNT_ID  the account id from the Cloudflare dashboard
+# Optional:
+#   CRON_SECRET            if set, copied into the Worker's CRON_SECRET secret
+#                          so the daily price-refresh workflow can call it.
+#
+# On first run it creates the D1 database "jackspokemon" (free), applies the
+# migrations, and deploys. API keys (Gemini, eBay, …) are NOT handled here:
+# they live only in Worker secrets (see worker/README.md).
+name: Worker deploy
+
+on:
+  push:
+    branches: [main]
+    paths: ['worker/**', '.github/workflows/worker-deploy.yml']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: worker-deploy
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    env:
+      CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+      CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+    steps:
+      - name: Check for Cloudflare secrets
+        id: gate
+        run: |
+          if [ -n "$CLOUDFLARE_API_TOKEN" ] && [ -n "$CLOUDFLARE_ACCOUNT_ID" ]; then
+            echo "ready=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "ready=false" >> "$GITHUB_OUTPUT"
+            echo "::notice title=Deploy skipped::Add the CLOUDFLARE_API_TOKEN and CLOUDFLARE_ACCOUNT_ID repository secrets to deploy the Worker."
+          fi
+
+      - if: steps.gate.outputs.ready == 'true'
+        uses: actions/checkout@v4
+
+      - if: steps.gate.outputs.ready == 'true'
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: worker/package-lock.json
+
+      - name: Install and test
+        if: steps.gate.outputs.ready == 'true'
+        working-directory: worker
+        run: |
+          npm ci
+          npm test
+
+      - name: Create or find the D1 database
+        if: steps.gate.outputs.ready == 'true'
+        working-directory: worker
+        run: |
+          set -euo pipefail
+          find_id() { npx wrangler d1 list --json | node -e 'let s="";process.stdin.on("data",d=>s+=d).on("end",()=>{const db=JSON.parse(s).find(d=>d.name==="jackspokemon");process.stdout.write(db?db.uuid:"")})'; }
+          id="$(find_id)"
+          if [ -z "$id" ]; then
+            echo "Creating D1 database jackspokemon"
+            npx wrangler d1 create jackspokemon >/dev/null
+            id="$(find_id)"
+          fi
+          [ -n "$id" ] || { echo "::error::Could not create or find the D1 database"; exit 1; }
+          sed -i "s/00000000-0000-0000-0000-000000000000/$id/" wrangler.jsonc
+          grep -q "$id" wrangler.jsonc || echo "database_id already set in wrangler.jsonc"
+
+      - name: Apply database migrations
+        if: steps.gate.outputs.ready == 'true'
+        working-directory: worker
+        run: npx wrangler d1 migrations apply jackspokemon --remote
+
+      - name: Deploy
+        if: steps.gate.outputs.ready == 'true'
+        working-directory: worker
+        run: npx wrangler deploy
+
+      - name: Sync CRON_SECRET to the Worker
+        if: steps.gate.outputs.ready == 'true'
+        working-directory: worker
+        env:
+          CRON_SECRET: ${{ secrets.CRON_SECRET }}
+        run: |
+          if [ -n "$CRON_SECRET" ]; then
+            printf '%s' "$CRON_SECRET" | npx wrangler secret put CRON_SECRET >/dev/null
+            echo "CRON_SECRET updated on the Worker."
+          else
+            echo "::notice::No CRON_SECRET repository secret; the daily price refresh stays off."
+          fi

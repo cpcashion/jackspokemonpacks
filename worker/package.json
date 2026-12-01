@@ -1,0 +1,29 @@
+{
+    "name": "jackspokemon-worker",
+    "version": "3.0.0",
+    "private": true,
+    "description": "Jack's Pok\u00e9mon Collection on Cloudflare Workers + D1 (free plan)",
+    "type": "module",
+    "scripts": {
+        "build-info": "node scripts/build-info.mjs",
+        "dev": "wrangler dev",
+        "db:migrate:local": "wrangler d1 migrations apply jackspokemon --local",
+        "db:migrate:remote": "wrangler d1 migrations apply jackspokemon --remote",
+        "deploy": "wrangler deploy",
+        "test": "node scripts/build-info.mjs && node --test --test-concurrency=1 'test/*.test.mjs'",
+        "check": "node --check src/app.js && node --check public/worker-tools.js && node --check public/script.js",
+        "migrate:backup": "node scripts/migrate-neon-to-d1.mjs backup",
+        "migrate:convert": "node scripts/migrate-neon-to-d1.mjs convert"
+    },
+    "dependencies": {
+        "@google/generative-ai": "^0.21.0"
+    },
+    "devDependencies": {
+        "esbuild": "^0.25.0",
+        "miniflare": "^4.20260730.0",
+        "wrangler": "^4.169.1"
+    },
+    "engines": {
+        "node": ">=22.13"
+    }
+}

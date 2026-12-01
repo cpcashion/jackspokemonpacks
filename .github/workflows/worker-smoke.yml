@@ -1,0 +1,77 @@
+# End-to-end smoke test of the deployed Worker (WORKER_URL): page, API, cron
+# auth, and a real card scan (Gemini) of a public card image. Only while the
+# collection is empty is the scanned card also saved (then deleted through the
+# normal delete endpoint); with real data it stops after recognition. Skips without
+# WORKER_URL. Needs no secrets.
+name: Worker smoke test
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [cloudflare-workers-rebuild]
+    paths: ['.github/workflows/worker-smoke.yml']
+  workflow_run:
+    workflows: ['Worker deploy']
+    types: [completed]
+
+permissions:
+  contents: read
+
+jobs:
+  smoke:
+    runs-on: ubuntu-latest
+    env:
+      URL: ${{ vars.WORKER_URL }}
+    steps:
+      - name: Check WORKER_URL
+        id: gate
+        run: |
+          if [ -z "$URL" ]; then echo "::notice::WORKER_URL is not set; skipping."; echo ready=false >> "$GITHUB_OUTPUT"; else echo ready=true >> "$GITHUB_OUTPUT"; fi
+
+      - name: Page, API, cron auth
+        if: steps.gate.outputs.ready == 'true'
+        run: |
+          set -euo pipefail
+          code() { curl -s -o /dev/null -w '%{http_code}' "$@"; }
+          curl -sf "$URL/" -o index.html && grep -q "Jack" index.html && echo "page ok"
+          curl -sf "$URL/api/version" | jq -c .
+          [ "$(code "$URL/api/health")" = 200 ] && echo "health ok"
+          c=$(code "$URL/api/cron/refresh-prices"); echo "cron without secret: $c"; [ "$c" = 401 ] || [ "$c" = 503 ]
+          curl -sf "$URL/api/diagnostics" | jq -c '.checks[] | {label, ok}'
+          curl -sf "$URL/api/diagnostics" | jq -e '.checks[] | select(.label | test("Gemini")) | .ok' > /dev/null && echo "gemini ok"
+
+      - name: Real scan of a public card image
+        if: steps.gate.outputs.ready == 'true'
+        run: |
+          set -euo pipefail
+          command -v convert >/dev/null || { sudo apt-get -qq update && sudo apt-get -qq install -y imagemagick >/dev/null; }
+          curl -sfL -o card.png https://images.pokemontcg.io/base1/4_hires.png
+          # What the browser would send: ≤1280 px JPEG for the AI read, ≤700×980 and a thumbnail to store.
+          convert card.png -resize '1280x1280>' -quality 88 ai.jpg
+          convert card.png -resize '700x980>' -quality 80 photo.jpg
+          convert card.png -resize '220x308>' -quality 72 thumb.jpg
+          before=$(curl -sf "$URL/api/portfolio" | jq '.cards | length')
+
+          curl -sf -F cards=@ai.jpg -F scanId=smoke "$URL/api/portfolio/upload" > analyzed.json
+          jq -c '{phase, multi, closerLook, cards: [.cards[] | {card_name, card_set, card_number, confidence}]}' analyzed.json
+          jq -e '.cards[0].card_name | test("Charizard"; "i")' analyzed.json > /dev/null
+          echo "identified: $(jq -r '.cards[0] | "\(.card_name) — \(.card_set) \(.card_number)"' analyzed.json)"
+
+          if [ "$before" != 0 ]; then
+            echo "Collection has $before cards: recognition checked, save step skipped so real data is never touched."
+            exit 0
+          fi
+          jq -c '.cards[0]' analyzed.json > card.json
+          curl -sf -F "card=<card.json" -F photo=@photo.jpg -F thumb=@thumb.jpg -F scanId=smoke "$URL/api/portfolio/scan/save" > saved.json
+          jq -c '.result | {status, id, card_name, card_set, card_number, unit_price, is_new_copy, price_source}' saved.json
+          id=$(jq -r '.result.id // empty' saved.json)
+          status=$(jq -r '.result.status' saved.json)
+          new_copy=$(jq -r '.result.is_new_copy' saved.json)
+          if [ -n "$id" ] && [ "$new_copy" != "true" ]; then
+            [ "$(curl -s -o /dev/null -w '%{http_code}' "$URL/api/portfolio/$id/photo.jpg")" = 200 ] && echo "stored photo served"
+            curl -sf -X DELETE "$URL/api/portfolio/$id" | jq -c .
+          fi
+          after=$(curl -sf "$URL/api/portfolio" | jq '.cards | length')
+          echo "cards before: $before, after cleanup: $after"
+          [ "$status" = added ] || [ "$status" = rejected ] || { echo "::error::unexpected save status $status"; exit 1; }
+          [ "$after" = "$before" ]

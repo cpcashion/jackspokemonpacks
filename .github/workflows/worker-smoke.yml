@@ -33,7 +33,7 @@ jobs:
         run: |
           set -euo pipefail
           code() { curl -s -o /dev/null -w '%{http_code}' "$@"; }
-          [ "$(code "$URL/")" = 200 ] && curl -s "$URL/" | grep -q "Jack" && echo "page ok"
+          curl -sf "$URL/" -o index.html && grep -q "Jack" index.html && echo "page ok"
           curl -sf "$URL/api/version" | jq -c .
           [ "$(code "$URL/api/health")" = 200 ] && echo "health ok"
           c=$(code "$URL/api/cron/refresh-prices"); echo "cron without secret: $c"; [ "$c" = 401 ] || [ "$c" = 503 ]
